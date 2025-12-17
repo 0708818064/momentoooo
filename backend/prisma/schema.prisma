@@ -1,0 +1,201 @@
+// Prisma Schema for Momentoooo
+// Run: npx prisma migrate dev --name init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== Authentication ====================
+
+model User {
+  id            String    @id @default(cuid())
+  username      String    @unique
+  email         String    @unique
+  passwordHash  String
+  isAdmin       Boolean   @default(false)
+  isActive      Boolean   @default(true)
+  emailVerified Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  buyer         Buyer?
+  seller        Seller?
+  sentMessages  Message[] @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+  challengeSolves ChallengeSolve[]
+}
+
+// ==================== Challenges ====================
+
+model Challenge {
+  id              String   @id
+  type            String   // aes, rsa, caesar, vigenere, hash, xor
+  difficulty      String   // easy, medium, hard
+  title           String
+  description     String
+  encryptedMessage String
+  flag            String
+  hints           Json     // Array of hint strings
+  points          Int      @default(100)
+  keyUsed         String?  // For decryption verification
+  publicKey       String?  // For RSA challenges
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  solves          ChallengeSolve[]
+  minigameProgress MinigameProgress[]
+}
+
+model ChallengeSolve {
+  id          String   @id @default(cuid())
+  userId      String
+  challengeId String
+  hintsUsed   Int      @default(0)
+  solvedAt    DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id])
+  challenge   Challenge @relation(fields: [challengeId], references: [id])
+
+  @@unique([userId, challengeId])
+}
+
+// ==================== Minigames ====================
+
+model MinigameProgress {
+  id          String   @id @default(cuid())
+  challengeId String
+  userId      String
+  gameType    String   // dice, quiz, memory, slider, scramble
+  completed   Boolean  @default(false)
+  keyPart     String?  // Revealed key portion
+  completedAt DateTime?
+
+  challenge   Challenge @relation(fields: [challengeId], references: [id])
+
+  @@unique([challengeId, userId, gameType])
+}
+
+// ==================== Marketplace ====================
+
+model Buyer {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  displayName       String
+  stripeCustomerId  String?
+  solvedChallenges  Json     @default("[]")
+  isVerified        Int      @default(0)
+  createdAt         DateTime @default(now())
+
+  user              User     @relation(fields: [userId], references: [id])
+  orders            Order[]
+  payments          Payment[]
+}
+
+model Seller {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  businessName          String
+  description           String?
+  solvedChallenges      Json     @default("[]")
+  isVerified            Int      @default(0)
+  hardChallengesCompleted Int    @default(0)
+  createdAt             DateTime @default(now())
+
+  user                  User     @relation(fields: [userId], references: [id])
+  products              Product[]
+}
+
+model Product {
+  id          Int      @id @default(autoincrement())
+  sellerId    String
+  name        String
+  description String?
+  price       Float
+  stock       Int      @default(0)
+  imagePath   String?
+  category    String   @default("Other")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  seller      Seller   @relation(fields: [sellerId], references: [id])
+  orders      Order[]
+  payments    Payment[]
+}
+
+model Order {
+  id               Int            @id @default(autoincrement())
+  buyerId          String
+  productId        Int
+  paymentId        Int?           @unique
+  quantity         Int            @default(1)
+  totalAmount      Float
+  deliveryStatus   DeliveryStatus @default(PENDING)
+  deliveryAddress  String?
+  phoneNumber      String
+  mpesaReceipt     String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  deliveredAt      DateTime?
+
+  buyer            Buyer          @relation(fields: [buyerId], references: [id])
+  product          Product        @relation(fields: [productId], references: [id])
+  payment          Payment?       @relation(fields: [paymentId], references: [id])
+}
+
+model Payment {
+  id                 Int           @id @default(autoincrement())
+  buyerId            String
+  productId          Int
+  amount             Float
+  status             PaymentStatus @default(PENDING)
+  paymentMethod      PaymentMethod
+  transactionId      String?
+  checkoutRequestId  String?       // For M-Pesa STK Push
+  createdAt          DateTime      @default(now())
+  completedAt        DateTime?
+
+  buyer              Buyer         @relation(fields: [buyerId], references: [id])
+  product            Product       @relation(fields: [productId], references: [id])
+  order              Order?
+}
+
+// ==================== Messaging ====================
+
+model Message {
+  id          String   @id @default(cuid())
+  senderId    String
+  receiverId  String
+  content     String
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  sender      User     @relation("SentMessages", fields: [senderId], references: [id])
+  receiver    User     @relation("ReceivedMessages", fields: [receiverId], references: [id])
+}
+
+// ==================== Enums ====================
+
+enum DeliveryStatus {
+  PENDING
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum PaymentMethod {
+  STRIPE
+  CRYPTO
+  MPESA
+}

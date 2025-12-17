@@ -1,0 +1,27 @@
+{
+    "appId": "com.momento.app",
+    "appName": "Momento",
+    "webDir": "out",
+    "bundledWebRuntime": false,
+    "server": {
+        "androidScheme": "https"
+    },
+    "plugins": {
+        "SplashScreen": {
+            "launchShowDuration": 2000,
+            "backgroundColor": "#0a0a0f",
+            "showSpinner": true,
+            "spinnerColor": "#d4af37"
+        },
+        "StatusBar": {
+            "style": "dark",
+            "backgroundColor": "#0a0a0f"
+        }
+    },
+    "android": {
+        "buildOptions": {
+            "keystorePath": null,
+            "keystoreAlias": null
+        }
+    }
+}

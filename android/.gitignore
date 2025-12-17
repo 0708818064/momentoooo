@@ -1,0 +1,32 @@
+# Android Capacitor Build Artifacts
+
+# Build outputs
+app/build/
+capacitor-android/build/
+capacitor-cordova-android-plugins/build/
+.gradle/
+build/
+
+# Local configuration
+local.properties
+
+# IDE
+.idea/
+*.iml
+
+# Signing
+*.jks
+*.keystore
+
+# Logs
+*.log
+
+# Android Studio temporary files
+.externalNativeBuild/
+.cxx/
+
+# Proguard
+proguard/
+
+# Generated files
+generated/

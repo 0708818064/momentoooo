@@ -1,0 +1,1 @@
+self.__SSG_MANIFEST=new Set(["\u002Fchallenges\u002F[id]","\u002Fmarketplace\u002F[id]","\u002Fminigames\u002F[challengeId]","\u002Fminigames\u002F[challengeId]\u002Fdice","\u002Fminigames\u002F[challengeId]\u002Fmemory","\u002Fminigames\u002F[challengeId]\u002Fquiz","\u002Fminigames\u002F[challengeId]\u002Fscramble"]);self.__SSG_MANIFEST_CB&&self.__SSG_MANIFEST_CB()
