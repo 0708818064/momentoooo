@@ -7,19 +7,23 @@ import { useAuth } from '@/context/AuthContext';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
-interface Minigame {
-    type: string;
-    name: string;
-    icon: string;
+interface MinigameProgress {
     completed: boolean;
     keyPart?: string;
+}
+
+interface ProgressData {
+    progress: Record<string, MinigameProgress>;
+    allComplete: boolean;
+    fullKey?: string;
+    completedGames: number;
+    totalGames: number;
 }
 
 const minigameConfig = {
     dice: { name: 'Dice Roll', icon: '🎲', description: 'Roll the dice to reveal key parts' },
     quiz: { name: 'Crypto Quiz', icon: '❓', description: 'Answer cryptography questions' },
     memory: { name: 'Memory Match', icon: '🧠', description: 'Match pairs to unlock secrets' },
-    slider: { name: 'Slider Puzzle', icon: '🧩', description: 'Solve the sliding puzzle' },
     scramble: { name: 'Word Scramble', icon: '🔤', description: 'Unscramble the crypto terms' },
 };
 
@@ -27,32 +31,46 @@ export default function MinigamesContent() {
     const params = useParams();
     const router = useRouter();
     const { token } = useAuth();
-    const [minigames, setMinigames] = useState<Minigame[]>([]);
-    const [revealedKey, setRevealedKey] = useState('');
+    const [progressData, setProgressData] = useState<ProgressData | null>(null);
     const [loading, setLoading] = useState(true);
 
     const challengeId = params.challengeId as string;
 
     useEffect(() => {
         if (token && challengeId && challengeId !== '_') {
-            fetchMinigames();
+            fetchProgress();
         }
     }, [token, challengeId]);
 
-    const fetchMinigames = async () => {
-        const games = Object.entries(minigameConfig).map(([type, config]) => ({
-            type,
-            name: config.name,
-            icon: config.icon,
-            completed: false,
-            keyPart: undefined,
-        }));
-        setMinigames(games);
-        setLoading(false);
+    const fetchProgress = async () => {
+        try {
+            const res = await fetch(`${API_URL}/api/minigames/${challengeId}/progress`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (res.ok) {
+                const data = await res.json();
+                setProgressData(data);
+            }
+        } catch (error) {
+            console.error('Failed to fetch progress:', error);
+        } finally {
+            setLoading(false);
+        }
     };
 
-    const completedCount = minigames.filter(g => g.completed).length;
-    const totalGames = minigames.length;
+    // Redirect to login if not authenticated
+    useEffect(() => {
+        if (!token) {
+            router.push('/login');
+        }
+    }, [token, router]);
+
+    if (!token) {
+        return null;
+    }
+
+    const completedCount = progressData?.completedGames || 0;
+    const totalGames = progressData?.totalGames || Object.keys(minigameConfig).length;
 
     return (
         <div className="max-w-4xl mx-auto px-4 py-8">
@@ -83,37 +101,69 @@ export default function MinigamesContent() {
                     </div>
                 </div>
 
-                {revealedKey && (
+                {progressData?.allComplete && progressData.fullKey && (
                     <div className="mt-4 p-4 bg-green-500/20 border border-green-500 rounded-lg">
-                        <p className="text-green-400 text-sm mb-1">Revealed Key Part:</p>
-                        <code className="text-2xl font-mono text-white">{revealedKey}</code>
+                        <p className="text-green-400 text-sm mb-1">🎉 All minigames complete! Full Key Revealed:</p>
+                        <code className="text-2xl font-mono text-white">{progressData.fullKey}</code>
+                    </div>
+                )}
+
+                {!progressData?.allComplete && completedCount > 0 && (
+                    <div className="mt-4 p-4 bg-[var(--bg-tertiary)] rounded-lg">
+                        <p className="text-[var(--text-muted)] text-sm mb-2">Revealed Key Parts:</p>
+                        <div className="flex gap-2 flex-wrap">
+                            {Object.entries(progressData?.progress || {}).map(([gameType, data]) => (
+                                data.completed && data.keyPart && (
+                                    <code key={gameType} className="px-3 py-1 bg-[var(--accent-gold)]/20 rounded text-[var(--accent-gold)] font-mono">
+                                        {data.keyPart}
+                                    </code>
+                                )
+                            ))}
+                        </div>
                     </div>
                 )}
             </div>
 
             <div className="grid md:grid-cols-2 gap-4">
-                {minigames.map((game) => (
-                    <Link
-                        key={game.type}
-                        href={`/minigames/${challengeId}/${game.type}`}
-                        className={`card-dark flex items-center gap-4 transition hover:-translate-y-1 ${game.completed ? 'border-green-500/50' : 'hover:border-[var(--accent-gold)]'
-                            }`}
-                    >
-                        <span className="text-4xl">{game.icon}</span>
-                        <div className="flex-1">
-                            <h3 className="text-lg font-bold text-white">{game.name}</h3>
-                            <p className="text-[var(--text-secondary)] text-sm">
-                                {minigameConfig[game.type as keyof typeof minigameConfig]?.description}
-                            </p>
-                        </div>
-                        {game.completed ? (
-                            <span className="badge badge-success">✓ Done</span>
-                        ) : (
-                            <span className="text-[var(--accent-gold)]">→</span>
-                        )}
-                    </Link>
-                ))}
+                {Object.entries(minigameConfig).map(([gameType, config]) => {
+                    const gameProgress = progressData?.progress?.[gameType];
+                    const isCompleted = gameProgress?.completed || false;
+
+                    return (
+                        <Link
+                            key={gameType}
+                            href={`/minigames/${challengeId}/${gameType}`}
+                            className={`card-dark flex items-center gap-4 transition hover:-translate-y-1 ${isCompleted ? 'border-green-500/50' : 'hover:border-[var(--accent-gold)]'
+                                }`}
+                        >
+                            <span className="text-4xl">{config.icon}</span>
+                            <div className="flex-1">
+                                <h3 className="text-lg font-bold text-white">{config.name}</h3>
+                                <p className="text-[var(--text-secondary)] text-sm">
+                                    {config.description}
+                                </p>
+                                {isCompleted && gameProgress?.keyPart && (
+                                    <code className="text-xs text-green-400 font-mono mt-1 block">
+                                        Key: {gameProgress.keyPart}
+                                    </code>
+                                )}
+                            </div>
+                            {isCompleted ? (
+                                <span className="badge bg-green-500 text-white">✓ Done</span>
+                            ) : (
+                                <span className="text-[var(--accent-gold)]">→</span>
+                            )}
+                        </Link>
+                    );
+                })}
+            </div>
+
+            <div className="mt-6">
+                <Link href={`/challenges/${challengeId}`} className="text-[var(--accent-gold)] hover:underline">
+                    ← Back to Challenge
+                </Link>
             </div>
         </div>
     );
 }
+

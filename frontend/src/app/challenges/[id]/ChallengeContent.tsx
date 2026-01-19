@@ -17,6 +17,14 @@ interface Challenge {
     publicKey?: string;
 }
 
+interface MinigameProgress {
+    progress: Record<string, { completed: boolean; keyPart?: string }>;
+    allComplete: boolean;
+    fullKey?: string;
+    completedGames: number;
+    totalGames: number;
+}
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 export default function ChallengeContent() {
@@ -30,10 +38,12 @@ export default function ChallengeContent() {
     const [result, setResult] = useState<{ success: boolean; message: string } | null>(null);
     const [hintIndex, setHintIndex] = useState(0);
     const [showHints, setShowHints] = useState(false);
+    const [minigameProgress, setMinigameProgress] = useState<MinigameProgress | null>(null);
 
     useEffect(() => {
         if (token && params.id && params.id !== '_') {
             fetchChallenge();
+            fetchMinigameProgress();
         }
     }, [token, params.id]);
 
@@ -55,6 +65,23 @@ export default function ChallengeContent() {
             console.error('Failed to fetch challenge:', error);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const fetchMinigameProgress = async () => {
+        try {
+            const res = await fetch(`${API_URL}/api/minigames/${params.id}/progress`, {
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                },
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                setMinigameProgress(data);
+            }
+        } catch (error) {
+            console.error('Failed to fetch minigame progress:', error);
         }
     };
 
@@ -88,8 +115,14 @@ export default function ChallengeContent() {
         }
     };
 
+    // Redirect to login if not authenticated
+    useEffect(() => {
+        if (!token) {
+            router.push('/login');
+        }
+    }, [token, router]);
+
     if (!token) {
-        router.push('/login');
         return null;
     }
 
@@ -108,6 +141,8 @@ export default function ChallengeContent() {
     if (!challenge) {
         return null;
     }
+
+    const isCryptoChallenge = ['aes', 'rsa', 'caesar', 'vigenere', 'xor'].includes(challenge.type.toLowerCase());
 
     return (
         <div className="max-w-4xl mx-auto px-4 py-8">
@@ -142,6 +177,58 @@ export default function ChallengeContent() {
                 <h1 className="text-2xl font-bold text-white mb-4">{challenge.title}</h1>
                 <p className="text-[var(--text-secondary)]">{challenge.description}</p>
             </div>
+
+            {/* Minigame Key Unlock Section (for crypto challenges) */}
+            {isCryptoChallenge && (
+                <div className="card-dark mb-6">
+                    <div className="flex items-center justify-between mb-4">
+                        <h2 className="text-lg font-bold text-white">🔑 Encryption Key</h2>
+                        {minigameProgress && (
+                            <span className="text-[var(--text-muted)] text-sm">
+                                {minigameProgress.completedGames}/{minigameProgress.totalGames} minigames
+                            </span>
+                        )}
+                    </div>
+
+                    {minigameProgress?.allComplete && minigameProgress.fullKey ? (
+                        <div className="bg-green-500/20 border border-green-500 p-4 rounded-lg">
+                            <p className="text-green-400 text-sm mb-2">✅ All minigames complete!</p>
+                            <p className="text-white mb-1">Decryption Key:</p>
+                            <code className="text-2xl font-mono text-[var(--accent-gold)] block">
+                                {minigameProgress.fullKey}
+                            </code>
+                        </div>
+                    ) : (
+                        <div className="bg-[var(--bg-tertiary)] p-4 rounded-lg">
+                            <p className="text-[var(--text-secondary)] mb-4">
+                                Complete the minigames to unlock the decryption key!
+                            </p>
+
+                            {minigameProgress && minigameProgress.completedGames > 0 && (
+                                <div className="mb-4">
+                                    <p className="text-[var(--text-muted)] text-sm mb-2">Key parts revealed:</p>
+                                    <div className="flex gap-2 flex-wrap">
+                                        {Object.entries(minigameProgress.progress).map(([game, data]) => (
+                                            data.completed && data.keyPart && (
+                                                <code key={game} className="px-2 py-1 bg-[var(--accent-gold)]/20 rounded text-[var(--accent-gold)] text-sm font-mono">
+                                                    {data.keyPart}
+                                                </code>
+                                            )
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            <Link
+                                href={`/minigames/${params.id}`}
+                                className="btn-primary inline-block"
+                            >
+                                🎮 Play Minigames to Unlock
+                            </Link>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* Encrypted Message */}
             <div className="card-dark mb-6">
@@ -229,3 +316,4 @@ export default function ChallengeContent() {
         </div>
     );
 }
+

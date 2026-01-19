@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
+import Sidebar from "@/components/Sidebar";
 import { AuthProvider } from "@/context/AuthContext";
 
 export const metadata: Metadata = {
@@ -18,7 +19,8 @@ export default function RootLayout({
       <body className="font-sans">
         <AuthProvider>
           <Navbar />
-          <main className="min-h-screen pt-16">
+          <Sidebar />
+          <main className="min-h-screen pt-16 md:pl-64">
             {children}
           </main>
         </AuthProvider>

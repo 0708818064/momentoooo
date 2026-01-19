@@ -14,6 +14,7 @@ import authRoutes from './routes/auth';
 import challengeRoutes from './routes/challenges';
 import marketplaceRoutes from './routes/marketplace';
 import adminRoutes from './routes/admin';
+import minigameRoutes from './routes/minigames';
 
 // Import passport config
 import './middleware/passport';
@@ -62,6 +63,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/challenges', challengeRoutes);
 app.use('/api/marketplace', marketplaceRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/minigames', minigameRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

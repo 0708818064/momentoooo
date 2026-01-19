@@ -1,7 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Enabled for Capacitor APK build
-  output: 'export',
+  // Only enable static export when building for Capacitor APK
+  // Set STATIC_EXPORT=true when running: STATIC_EXPORT=true npm run build
+  ...(process.env.STATIC_EXPORT === 'true' ? { output: 'export' } : {}),
   env: {
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000',
   },
@@ -19,3 +20,4 @@ const nextConfig = {
 };
 
 export default nextConfig;
+

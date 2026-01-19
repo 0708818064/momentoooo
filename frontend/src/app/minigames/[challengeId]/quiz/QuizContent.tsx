@@ -1,8 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useAuth } from '@/context/AuthContext';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 const questions = [
     {
@@ -34,13 +37,62 @@ const questions = [
 
 export default function QuizContent() {
     const params = useParams();
+    const router = useRouter();
+    const { token } = useAuth();
     const challengeId = params.challengeId as string;
+
     const [currentQ, setCurrentQ] = useState(0);
     const [score, setScore] = useState(0);
     const [selected, setSelected] = useState<number | null>(null);
     const [showResult, setShowResult] = useState(false);
     const [completed, setCompleted] = useState(false);
     const [keyPart, setKeyPart] = useState('');
+    const [alreadyCompleted, setAlreadyCompleted] = useState(false);
+    const [savedKeyPart, setSavedKeyPart] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (token && challengeId) {
+            checkProgress();
+        }
+    }, [token, challengeId]);
+
+    const checkProgress = async () => {
+        try {
+            const res = await fetch(`${API_URL}/api/minigames/${challengeId}/progress`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (data.progress?.quiz?.completed) {
+                    setAlreadyCompleted(true);
+                    setSavedKeyPart(data.progress.quiz.keyPart);
+                }
+            }
+        } catch (error) {
+            console.error('Failed to check progress:', error);
+        }
+    };
+
+    const completeMinigame = async () => {
+        try {
+            const res = await fetch(`${API_URL}/api/minigames/${challengeId}/quiz/complete`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                setKeyPart(data.keyPart);
+                setAlreadyCompleted(true);
+                setSavedKeyPart(data.keyPart);
+            }
+        } catch (error) {
+            console.error('Failed to complete minigame:', error);
+        }
+    };
 
     const handleAnswer = (index: number) => {
         if (showResult) return;
@@ -48,8 +100,9 @@ export default function QuizContent() {
         setSelected(index);
         setShowResult(true);
 
+        const newScore = index === questions[currentQ].answer ? score + 1 : score;
         if (index === questions[currentQ].answer) {
-            setScore(s => s + 1);
+            setScore(newScore);
         }
 
         setTimeout(() => {
@@ -59,14 +112,43 @@ export default function QuizContent() {
                 setShowResult(false);
             } else {
                 setCompleted(true);
-                if (score >= 3) {
-                    setKeyPart('c4d1');
+                if (newScore >= 3) {
+                    completeMinigame();
                 }
             }
         }, 1500);
     };
 
+    // Redirect to login if not authenticated
+    useEffect(() => {
+        if (!token) {
+            router.push('/login');
+        }
+    }, [token, router]);
+
+    if (!token) {
+        return null;
+    }
+
     const progress = ((currentQ + 1) / questions.length) * 100;
+
+    if (alreadyCompleted && !completed) {
+        return (
+            <div className="max-w-2xl mx-auto px-4 py-8">
+                <div className="card-dark text-center">
+                    <span className="text-6xl block mb-4">✅</span>
+                    <h2 className="text-2xl font-bold text-white mb-2">Already Completed!</h2>
+                    <div className="mb-6 p-4 bg-green-500/20 border border-green-500 rounded-lg">
+                        <p className="text-green-400 mb-1">Your Key Part:</p>
+                        <code className="text-2xl font-mono text-[var(--accent-gold)]">{savedKeyPart}</code>
+                    </div>
+                    <Link href={`/minigames/${challengeId}`} className="btn-primary">
+                        Back to Minigames
+                    </Link>
+                </div>
+            </div>
+        );
+    }
 
     if (completed) {
         const passed = score >= 3;
@@ -89,18 +171,20 @@ export default function QuizContent() {
                     )}
 
                     <div className="flex gap-4 justify-center">
-                        <button
-                            onClick={() => {
-                                setCurrentQ(0);
-                                setScore(0);
-                                setSelected(null);
-                                setShowResult(false);
-                                setCompleted(false);
-                            }}
-                            className="btn-outline"
-                        >
-                            Try Again
-                        </button>
+                        {!passed && (
+                            <button
+                                onClick={() => {
+                                    setCurrentQ(0);
+                                    setScore(0);
+                                    setSelected(null);
+                                    setShowResult(false);
+                                    setCompleted(false);
+                                }}
+                                className="btn-outline"
+                            >
+                                Try Again
+                            </button>
+                        )}
                         <Link href={`/minigames/${challengeId}`} className="btn-primary">
                             Continue
                         </Link>
@@ -162,3 +246,4 @@ export default function QuizContent() {
         </div>
     );
 }
+

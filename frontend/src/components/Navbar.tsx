@@ -45,9 +45,6 @@ export default function Navbar() {
                                         <Link href="/profile" className="block px-4 py-2 text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]">
                                             Profile
                                         </Link>
-                                        <Link href="/orders" className="block px-4 py-2 text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)]">
-                                            My Orders
-                                        </Link>
                                         <button
                                             onClick={logout}
                                             className="w-full text-left px-4 py-2 text-red-400 hover:bg-[var(--bg-secondary)]"

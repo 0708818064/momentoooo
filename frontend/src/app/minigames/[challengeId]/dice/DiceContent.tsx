@@ -1,17 +1,67 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useAuth } from '@/context/AuthContext';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 export default function DiceContent() {
     const params = useParams();
     const router = useRouter();
+    const { token } = useAuth();
     const [rolling, setRolling] = useState(false);
     const [dice, setDice] = useState<number[]>([1, 1, 1]);
     const [result, setResult] = useState<{ success: boolean; keyPart?: string } | null>(null);
+    const [alreadyCompleted, setAlreadyCompleted] = useState(false);
+    const [savedKeyPart, setSavedKeyPart] = useState<string | null>(null);
 
     const challengeId = params.challengeId as string;
+
+    useEffect(() => {
+        if (token && challengeId) {
+            checkProgress();
+        }
+    }, [token, challengeId]);
+
+    const checkProgress = async () => {
+        try {
+            const res = await fetch(`${API_URL}/api/minigames/${challengeId}/progress`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (data.progress?.dice?.completed) {
+                    setAlreadyCompleted(true);
+                    setSavedKeyPart(data.progress.dice.keyPart);
+                }
+            }
+        } catch (error) {
+            console.error('Failed to check progress:', error);
+        }
+    };
+
+    const completeMinigame = async () => {
+        try {
+            const res = await fetch(`${API_URL}/api/minigames/${challengeId}/dice/complete`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                setResult({ success: true, keyPart: data.keyPart });
+                setAlreadyCompleted(true);
+                setSavedKeyPart(data.keyPart);
+            }
+        } catch (error) {
+            console.error('Failed to complete minigame:', error);
+        }
+    };
 
     const rollDice = () => {
         setRolling(true);
@@ -39,7 +89,7 @@ export default function DiceContent() {
             const allSame = finalDice.every(d => d === finalDice[0]);
 
             if (sum >= 12 || allSame) {
-                setResult({ success: true, keyPart: 'a7f3' });
+                completeMinigame();
             } else {
                 setResult({ success: false });
             }
@@ -47,6 +97,17 @@ export default function DiceContent() {
     };
 
     const diceEmojis = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+
+    // Redirect to login if not authenticated
+    useEffect(() => {
+        if (!token) {
+            router.push('/login');
+        }
+    }, [token, router]);
+
+    if (!token) {
+        return null;
+    }
 
     return (
         <div className="max-w-2xl mx-auto px-4 py-8">
@@ -61,6 +122,16 @@ export default function DiceContent() {
                 <p className="text-[var(--text-secondary)] mb-8">
                     Roll three dice. Get a sum of 12+ or all matching to reveal a key part!
                 </p>
+
+                {alreadyCompleted && savedKeyPart && !result && (
+                    <div className="mb-6 p-4 rounded-lg bg-green-500/20 border border-green-500">
+                        <p className="text-green-400 text-lg mb-2">✅ Already Completed!</p>
+                        <p className="text-white">Your Key Part:</p>
+                        <code className="text-2xl font-mono text-[var(--accent-gold)]">
+                            {savedKeyPart}
+                        </code>
+                    </div>
+                )}
 
                 <div className="flex justify-center gap-4 mb-8">
                     {dice.map((d, i) => (
@@ -97,23 +168,24 @@ export default function DiceContent() {
                     </div>
                 )}
 
-                <button
-                    onClick={rollDice}
-                    disabled={rolling}
-                    className="btn-primary text-xl px-12 py-4 disabled:opacity-50"
-                >
-                    {rolling ? 'Rolling...' : 'Roll Dice'}
-                </button>
-
-                {result?.success && (
-                    <Link
-                        href={`/minigames/${challengeId}`}
-                        className="block mt-4 text-[var(--accent-gold)] hover:underline"
+                {!alreadyCompleted && (
+                    <button
+                        onClick={rollDice}
+                        disabled={rolling}
+                        className="btn-primary text-xl px-12 py-4 disabled:opacity-50"
                     >
-                        ← Back to Minigames
-                    </Link>
+                        {rolling ? 'Rolling...' : 'Roll Dice'}
+                    </button>
                 )}
+
+                <Link
+                    href={`/minigames/${challengeId}`}
+                    className="block mt-4 text-[var(--accent-gold)] hover:underline"
+                >
+                    ← Back to Minigames
+                </Link>
             </div>
         </div>
     );
 }
+
